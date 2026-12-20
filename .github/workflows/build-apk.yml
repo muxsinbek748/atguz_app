@@ -1,0 +1,83 @@
+name: Build All Targets
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+  build-linux-deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - name: Install Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - run: flutter pub get
+      - run: flutter build linux --release
+      - name: Package .deb
+        run: |
+          mkdir -p pkg/DEBIAN pkg/opt/atg_app pkg/usr/share/applications pkg/usr/bin
+          cp -r build/linux/x64/release/bundle/* pkg/opt/atg_app/
+          ln -s /opt/atg_app/atg_app pkg/usr/bin/atg_app
+          cat << 'EOF' > pkg/DEBIAN/control
+          Package: atg-app
+          Version: 2.0.0
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Safarov Temur <muxsinbek748@users.noreply.github.com>
+          Description: ATGUZ Flutter Desktop App
+          EOF
+          cat << 'EOF' > pkg/usr/share/applications/atg_app.desktop
+          [Desktop Entry]
+          Name=ATGUZ
+          Exec=/opt/atg_app/atg_app
+          Type=Application
+          Categories=Utility;
+          EOF
+          dpkg-deb --build pkg atg_app_2.0.0_amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: atg_app_2.0.0_amd64.deb
+
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Zip Windows release
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "atg_app_windows.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: atg_app_windows.zip
