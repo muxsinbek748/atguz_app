@@ -88,22 +88,28 @@ jobs:
   publish-release:
     needs: [ build-android, build-linux-deb, build-windows-exe ]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
-          merge-multiple: true
-      - name: Rename Android files for clarity
+
+      - name: Collect assets into dist
         run: |
-          ls -la release-assets
-          [ -f release-assets/app-release.apk ] && mv release-assets/app-release.apk release-assets/atg_app_2.0.0.apk || true
-          [ -f release-assets/app-release.aab ] && mv release-assets/app-release.aab release-assets/atg_app_2.0.0.aab || true
+          mkdir -p dist
+          find release-assets -type f -exec cp {} dist/ \;
+          [ -f dist/app-release.apk ] && mv dist/app-release.apk dist/atg_app_2.0.0.apk || true
+          [ -f dist/app-release.aab ] && mv dist/app-release.aab dist/atg_app_2.0.0.aab || true
+          ls -la dist
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v2.0.0-${{ github.run_number }}
         run: |
-          gh release create "$TAG" release-assets/* \
+          gh release create "$TAG" dist/* \
+            --repo "${{ github.repository }}" \
             --title "ATGUZ $TAG" \
             --notes "Automated build from commit ${{ github.sha }}"
