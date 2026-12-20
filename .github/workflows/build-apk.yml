@@ -4,6 +4,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -81,3 +84,26 @@ jobs:
         with:
           name: windows-exe
           path: atg_app_windows.zip
+
+  publish-release:
+    needs: [ build-android, build-linux-deb, build-windows-exe ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Rename Android files for clarity
+        run: |
+          ls -la release-assets
+          [ -f release-assets/app-release.apk ] && mv release-assets/app-release.apk release-assets/atg_app_2.0.0.apk || true
+          [ -f release-assets/app-release.aab ] && mv release-assets/app-release.aab release-assets/atg_app_2.0.0.aab || true
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v2.0.0-${{ github.run_number }}
+        run: |
+          gh release create "$TAG" release-assets/* \
+            --title "ATGUZ $TAG" \
+            --notes "Automated build from commit ${{ github.sha }}"
