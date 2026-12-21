@@ -153,7 +153,10 @@ class _AuthScreenState extends State<AuthScreen> {
                       children: [
                         _LanguageBar(
                           lang: appState.language,
-                          onChanged: (value) => appState.setLanguage(value),
+                          onChanged: (value) {
+                            appState.setLanguage(value);
+                            setState(() {});
+                          },
                         ),
                         const SizedBox(height: 18),
                         _MainTabs(
